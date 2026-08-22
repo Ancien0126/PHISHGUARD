@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f8fc" />
+    <meta
+      name="description"
+      content="PhishGuard 中文钓鱼内容检测助手，提供文本、网址、HTML 和图片检测。"
+    />
+    <title>PhishGuard · 钓鱼内容检测助手</title>
+    <link rel="stylesheet" href="./assets/styles.css?v=0.5.0-ui-refresh" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="PhishGuard 首页">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 36" fill="none">
+              <path d="M16 2.2 28 6.6v9.6c0 8.3-4.8 14.3-12 17.6C8.8 30.5 4 24.5 4 16.2V6.6L16 2.2Z" fill="currentColor" opacity=".14" />
+              <path d="M16 2.2 28 6.6v9.6c0 8.3-4.8 14.3-12 17.6C8.8 30.5 4 24.5 4 16.2V6.6L16 2.2Z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" />
+              <path d="m10.3 17.8 3.7 3.7 7.8-8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span>
+            <span class="brand-name">PhishGuard</span>
+            <span class="brand-caption">安全内容检测助手</span>
+          </span>
+        </a>
+        <div class="topbar-right">
+          <span class="service-status"><span class="status-dot"></span>规则与 AI 已接入</span>
+          <span class="version-label">V0.5.0</span>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero-section">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="eyebrow-line"></span>内容安全快速筛查</p>
+            <h1>先看清风险，<br /><em>再决定下一步</em></h1>
+            <p class="hero-description">
+              贴入一段文本、一个网址、一份 HTML 源码或邮件截图，PhishGuard 会结合安全规则与 AI 语义分析，帮你识别可疑信号。
+            </p>
+          </div>
+          <div class="hero-note">
+            <span class="note-icon">i</span>
+            <p>检测内容仅用于本次分析，统一后端不会在本地保存原文或图片。</p>
+          </div>
+        </section>
+
+        <section class="workspace-grid">
+          <div class="panel input-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="section-kicker">STEP 01</p>
+                <h2>选择检测方式</h2>
+              </div>
+              <span class="state-pill" id="state-pill" data-state="idle"><span class="state-indicator"></span><span id="state-text">等待输入</span></span>
+            </div>
+
+            <div class="mode-grid" role="tablist" aria-label="检测方式">
+              <button class="mode-card is-active" type="button" data-mode="text" role="tab" aria-selected="true">
+                <span class="mode-icon mode-icon-text" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5.5h14M5 9.5h14M5 13.5h9M5 17.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></span>
+                <span class="mode-title">文本检测</span><span class="mode-description">邮件、短信或通知</span>
+              </button>
+              <button class="mode-card" type="button" data-mode="url" role="tab" aria-selected="false">
+                <span class="mode-icon mode-icon-url" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M10.2 13.8 13.8 10.2M8.4 16.6l-1.3 1.3a3.5 3.5 0 1 1-5-5l3-3a3.5 3.5 0 0 1 5 0M15.6 7.4l1.3-1.3a3.5 3.5 0 1 1 5 5l-3 3a3.5 3.5 0 0 1-5 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                <span class="mode-title">网址检测</span><span class="mode-description">识别可疑链接</span>
+              </button>
+              <button class="mode-card" type="button" data-mode="html" role="tab" aria-selected="false">
+                <span class="mode-icon mode-icon-html" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m8.5 7-4 5 4 5M15.5 7l4 5-4 5M13.5 4l-3 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                <span class="mode-title">HTML 检测</span><span class="mode-description">粘贴源码或上传文件</span>
+              </button>
+              <button class="mode-card" type="button" data-mode="image" role="tab" aria-selected="false">
+                <span class="mode-icon mode-icon-image" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4" width="17" height="16" rx="2" stroke="currentColor" stroke-width="1.8" /><circle cx="9" cy="9.5" r="1.6" stroke="currentColor" stroke-width="1.6" /><path d="m5.5 17 4.3-4.2 3.1 2.8 2.2-2 3.4 3.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                <span class="mode-title">图片检测</span><span class="mode-description">上传邮件或聊天截图</span>
+              </button>
+            </div>
+
+            <div class="mode-toolbar">
+              <span class="mode-guide" id="mode-guide">适合检测邮件、短信、聊天消息或通知正文</span>
+              <div class="toolbar-actions">
+                <button class="text-button" id="sample-button" type="button"><span aria-hidden="true">✦</span>填入测试案例</button>
+                <button class="text-button" id="clear-input-button" type="button"><span aria-hidden="true">清</span>清空内容</button>
+              </div>
+            </div>
+
+            <form id="analysis-form" novalidate>
+              <div class="input-view is-visible" data-view="text">
+                <div class="field-label-row"><label>内容类型</label><span class="field-hint">请选择最接近的类型</span></div>
+                <div class="type-options" role="radiogroup" aria-label="文本内容类型">
+                  <label class="type-option is-selected"><input type="radio" name="source_type" value="email" checked /><span>邮件正文</span></label>
+                  <label class="type-option"><input type="radio" name="source_type" value="sms" /><span>短信</span></label>
+                  <label class="type-option"><input type="radio" name="source_type" value="message" /><span>聊天消息</span></label>
+                  <label class="type-option"><input type="radio" name="source_type" value="notice" /><span>通知公告</span></label>
+                </div>
+                <label class="field-label" for="text-content">待检测内容</label>
+                <textarea id="text-content" class="content-input" rows="9" placeholder="请粘贴邮件正文、短信、聊天消息或通知内容…"></textarea>
+                <div class="input-footer"><span>支持中文和英文文本</span><span id="text-count">0 / 100,000</span></div>
+                <div class="html-file-row">
+                  <label class="secondary-button file-button"><span class="upload-symbol">↑</span>上传 TXT / EML<input id="text-file" type="file" accept=".txt,.eml,text/plain,message/rfc822" /></label>
+                  <span id="text-file-name" class="file-name">也可以直接粘贴正文</span>
+                </div>
+              </div>
+
+              <div class="input-view" data-view="url" hidden>
+                <label class="field-label" for="url-content">可疑网址</label>
+                <div class="url-input-wrap"><span class="url-prefix">↗</span><input id="url-content" class="content-input url-input" type="url" placeholder="https://example.com/verify" autocomplete="off" /></div>
+                <p class="field-help">请输入完整网址（以 http:// 或 https:// 开头），不要点击打开它。</p>
+                <div class="tip-box"><span class="tip-box-icon">!</span><span>建议直接复制消息中的链接，注意不要漏掉域名、路径和参数。</span></div>
+              </div>
+
+              <div class="input-view" data-view="html" hidden>
+                <div class="field-label-row"><label for="html-content">HTML 源代码</label><span class="field-hint">也可上传 .html 文件</span></div>
+                <textarea id="html-content" class="content-input code-input" rows="10" placeholder="在这里粘贴网页 HTML 源代码…"></textarea>
+                <label class="field-label optional-field" for="html-source-url">页面来源网址（可选）</label>
+                <input id="html-source-url" class="content-input url-input" type="url" placeholder="https://example.com/login" autocomplete="off" />
+                <p class="field-help">填写来源网址后，系统可以判断表单是否把密码提交到其他域名。</p>
+                <div class="html-file-row">
+                  <label class="secondary-button file-button"><span class="upload-symbol">↑</span>选择 HTML 文件<input id="html-file" type="file" accept=".html,.htm,text/html" /></label>
+                  <span id="html-file-name" class="file-name">尚未选择文件</span>
+                </div>
+              </div>
+
+              <div class="input-view" data-view="image" hidden>
+                <label class="field-label">邮件截图或图片</label>
+                <label class="dropzone" id="image-dropzone" for="image-file">
+                  <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" />
+                  <span class="dropzone-icon"><svg viewBox="0 0 32 32" fill="none"><path d="M16 21V6m0 0-5 5m5-5 5 5M7 19v5.5A2.5 2.5 0 0 0 9.5 27h13a2.5 2.5 0 0 0 2.5-2.5V19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                  <span class="dropzone-title">拖拽图片到这里，或<span>点击选择</span></span>
+                  <span class="dropzone-hint">支持 PNG、JPG、JPEG、WEBP，单个文件不超过 2 MB</span>
+                </label>
+                <div class="image-preview-row" id="image-preview-row" hidden><img id="image-preview" alt="待检测图片预览" /><div><strong id="image-file-name">图片已就绪</strong><span id="image-file-size"></span></div><button type="button" class="icon-button" id="remove-image" aria-label="移除图片">×</button></div>
+              </div>
+
+              <div class="form-actions">
+                <p class="form-error" id="form-error" role="alert" hidden></p>
+                <button class="primary-button" id="submit-button" type="submit"><span class="button-icon">✦</span><span id="submit-label">开始检测</span><span class="button-arrow">→</span></button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel result-panel" id="result-panel" aria-live="polite">
+            <div class="panel-heading result-heading">
+              <div><p class="section-kicker">STEP 02</p><h2>检测结果</h2></div>
+              <div class="result-heading-actions">
+                <span class="result-tag" id="result-tag">待检测</span>
+                <button class="icon-text-button" id="copy-report-button" type="button" disabled>复制报告</button>
+                <button class="icon-text-button" id="export-report-button" type="button" disabled>导出</button>
+              </div>
+            </div>
+
+            <div class="empty-result" id="empty-result">
+              <div class="empty-illustration"><span class="empty-ring"></span><span class="empty-spark spark-one"></span><span class="empty-spark spark-two"></span><span class="empty-shield"><svg viewBox="0 0 32 36" fill="none"><path d="M16 2.2 28 6.6v9.6c0 8.3-4.8 14.3-12 17.6C8.8 30.5 4 24.5 4 16.2V6.6L16 2.2Z" stroke="currentColor" stroke-width="1.8" /><path d="m10.3 17.8 3.7 3.7 7.8-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></span></div>
+              <h3>输入内容后开始检测</h3>
+              <p>检测结果会在这里展示，包括风险分数、可疑证据和具体处置建议。</p>
+              <div class="empty-features"><span>风险分数</span><span>证据解释</span><span>安全建议</span></div>
+            </div>
+
+            <div class="loading-result" id="loading-result" hidden>
+              <div class="loading-spinner"></div><h3>正在分析你的内容</h3><p id="loading-message">正在读取输入并匹配安全规则…</p><div class="loading-line"><span></span></div><div class="loading-steps" aria-hidden="true"><span class="is-active">读取内容</span><span>匹配规则</span><span>生成建议</span></div>
+            </div>
+
+            <div class="failed-result" id="failed-result" hidden>
+              <div class="failed-icon">!</div><h3>这次检测没有完成</h3><p id="failed-message">暂时无法连接统一检测服务，请稍后重试。</p><button type="button" class="secondary-button" id="retry-button">↻ 重新检测</button>
+            </div>
+
+            <div class="success-result" id="success-result" hidden>
+              <div class="success-actions">
+                <span class="result-note">结果已生成，可继续复核或再次检测</span>
+                <button class="secondary-button compact-button" id="rerun-button" type="button">↻ 重新检测</button>
+              </div>
+              <div class="risk-overview">
+                <div class="score-ring" id="score-ring"><div><strong id="risk-score">0</strong><span>/ 100</span></div></div>
+                <div class="risk-overview-copy"><span class="risk-label" id="risk-label">低风险</span><h3 id="summary-text">暂未发现明显钓鱼特征。</h3><p id="confidence-text">综合置信度 —</p></div>
+              </div>
+              <div class="result-meta"><span><b>检测耗时</b><strong id="processing-time">—</strong></span><span><b>检测类型</b><strong id="input-type-label">—</strong></span><span><b>请求编号</b><strong id="request-id" title=""></strong></span></div>
+
+              <section class="source-review" id="source-review" hidden><div class="result-section-heading"><div><p class="section-kicker">REVIEW</p><h3>原文复核</h3></div><span class="source-review-note" id="source-review-note">可疑片段已标记</span></div><div class="source-preview" id="source-preview"></div></section>
+
+              <section class="result-section"><div class="result-section-heading"><div><p class="section-kicker">EVIDENCE</p><h3>疑似钓鱼原因与证据</h3></div><span class="evidence-count" id="evidence-count">0 条</span></div><div class="evidence-list" id="evidence-list"></div><p class="no-evidence" id="no-evidence" hidden>当前没有返回可展示的具体证据，请结合摘要和建议进行人工复核。</p></section>
+              <section class="result-section"><div class="result-section-heading"><div><p class="section-kicker">SOURCES</p><h3>检测来源</h3></div></div><div class="detector-list" id="detector-list"></div></section>
+              <section class="result-section recommendations-section"><div class="result-section-heading"><div><p class="section-kicker">NEXT STEP</p><h3>建议你这样处理</h3></div></div><ul class="recommendation-list" id="recommendation-list"></ul></section>
+              <div class="warnings-box" id="warnings-box" hidden><span class="warnings-icon">!</span><div><strong>检测提示</strong><ul id="warnings-list"></ul></div></div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer"><span>PhishGuard · 中文钓鱼内容检测助手</span><span>结果仅供安全辅助判断，请以人工核验为准</span></footer>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    <script src="./assets/app.js?v=0.5.0" defer></script>
+  </body>
+</html>

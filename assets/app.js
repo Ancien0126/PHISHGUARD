@@ -1,7 +1,9 @@
 (() => {
   "use strict";
 
-  const API_BASE = "https://phishguard-api-ti0v.onrender.com";
+  const REMOTE_API_BASE = "https://phishguard-api-ti0v.onrender.com";
+  const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+  const API_BASE = LOCAL_HOSTS.has(window.location.hostname) ? window.location.origin : REMOTE_API_BASE;
   const state = {
     mode: "text",
     status: "idle",
@@ -10,6 +12,9 @@
     analysisRun: 0,
     imageFile: null,
     imagePreviewUrl: null,
+    imageOcrText: "",
+    imageOcrConfidence: null,
+    ocrWorkerPromise: null,
     htmlFile: null,
     loadingTimer: null,
     toastTimer: null,
@@ -94,7 +99,9 @@
   const statusLabels = { completed: "已完成", skipped: "未启用 / 已跳过", failed: "调用失败" };
 
   function setView(mode) {
+    const modeChanged = state.mode !== mode;
     state.mode = mode;
+    if (modeChanged) invalidateResult();
     document.body.dataset.mode = mode;
     $$(".mode-card").forEach((button) => {
       const active = button.dataset.mode === mode;
@@ -225,7 +232,7 @@
     return "";
   }
 
-  function buildRequest() {
+  async function buildRequest() {
     if (state.mode === "text") {
       return { endpoint: "/api/v1/analyze/text", init: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: elements.textContent.value.trim(), source_type: getTextType() }) } };
     }
@@ -236,37 +243,108 @@
       const sourceUrl = elements.htmlSourceUrl.value.trim();
       return { endpoint: "/api/v1/analyze/html", init: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ html: elements.htmlContent.value.trim(), source_url: sourceUrl || null }) } };
     }
-    const contentType = state.imageFile.type || imageContentType(state.imageFile.name);
-    return { endpoint: `/api/v1/analyze/file?filename=${encodeURIComponent(state.imageFile.name)}`, init: { method: "POST", headers: { "Content-Type": contentType }, body: state.imageFile } };
+    const ocrResult = await extractImageText(state.imageFile);
+    return {
+      endpoint: "/api/v1/analyze/text",
+      init: {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: ocrResult.text, source_type: "other" }),
+      },
+      resultInputType: "image",
+      ocrConfidence: ocrResult.confidence,
+    };
   }
 
-  function imageContentType(name) {
-    const suffix = name.toLowerCase().split(".").pop();
-    return { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" }[suffix] || "application/octet-stream";
+  function updateOcrProgress(message) {
+    stopLoadingCycle();
+    const labels = {
+      "loading tesseract core": "正在加载图片识别引擎",
+      "initializing tesseract": "正在初始化图片识别引擎",
+      "loading language traineddata": "正在加载中英文识别模型",
+      "initializing api": "正在准备文字识别",
+      "recognizing text": "正在提取图片中的文字",
+    };
+    const label = labels[message.status] || "正在处理图片";
+    const progress = Number(message.progress);
+    const percentage = Number.isFinite(progress) && progress > 0 ? `（${Math.round(progress * 100)}%）` : "";
+    elements.loadingMessage.textContent = `${label}${percentage}…`;
+    elements.loadingSteps.forEach((item, index) => item.classList.toggle("is-active", index === 0));
   }
 
-  async function runAnalysis() {
+  async function getOcrWorker() {
+    if (!window.Tesseract?.createWorker) {
+      throw new Error("图片文字识别组件加载失败，请检查网络后刷新页面重试。");
+    }
+    if (!state.ocrWorkerPromise) {
+      state.ocrWorkerPromise = window.Tesseract.createWorker("chi_sim+eng", 1, { logger: updateOcrProgress })
+        .then(async (worker) => {
+          await worker.setParameters({ preserve_interword_spaces: "1" });
+          return worker;
+        })
+        .catch((error) => {
+          state.ocrWorkerPromise = null;
+          throw error;
+        });
+    }
+    return state.ocrWorkerPromise;
+  }
+
+  async function extractImageText(file) {
+    if (state.imageOcrText) {
+      return { text: state.imageOcrText, confidence: state.imageOcrConfidence };
+    }
+    try {
+      const worker = await getOcrWorker();
+      const result = await worker.recognize(file);
+      const text = result.data.text.trim();
+      if (!text) throw new Error("图片中没有识别到可分析的文字，请换用更清晰、文字更完整的截图。");
+      if (text.length > 100000) throw new Error("图片中识别出的文字超过 100,000 个字符，请裁剪图片后重试。");
+      state.imageOcrText = text;
+      state.imageOcrConfidence = Number.isFinite(Number(result.data.confidence)) ? Number(result.data.confidence) : null;
+      return { text: state.imageOcrText, confidence: state.imageOcrConfidence };
+    } catch (error) {
+      if (error instanceof Error && /图片中|组件加载失败/.test(error.message)) throw error;
+      throw new Error("图片文字识别失败，请检查网络，或换用更清晰的 PNG/JPG 截图后重试。");
+    }
+  }
+
+  async function runAnalysis({ reuseLastRequest = false } = {}) {
     clearFormError();
     const validationError = validateInput();
     if (validationError) {
       showFormError(validationError);
       return;
     }
-    state.lastRequest = buildRequest();
     state.lastResult = null;
     updateReportButtons();
     setStatus("analyzing");
     setResultTag("正在分析…");
     showResultView("loading");
-    startLoadingCycle();
+    if (state.mode === "image") {
+      stopLoadingCycle();
+      elements.loadingMessage.textContent = state.imageOcrText ? "正在使用已提取的图片文字…" : "正在准备图片文字识别…";
+      elements.loadingSteps.forEach((item, index) => item.classList.toggle("is-active", index === 0));
+    } else {
+      startLoadingCycle();
+    }
     const analysisRun = ++state.analysisRun;
     elements.resultTag.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
     try {
+      const request = reuseLastRequest && state.lastRequest ? state.lastRequest : await buildRequest();
+      if (analysisRun !== state.analysisRun) return;
+      state.lastRequest = request;
+      if (request.resultInputType === "image") startLoadingCycle();
       const response = await fetch(`${API_BASE}${state.lastRequest.endpoint}`, state.lastRequest.init);
       const data = await response.json().catch(() => ({}));
       if (analysisRun !== state.analysisRun) return;
       if (!response.ok) throw new Error(getApiError(data, response.status));
+      if (request.resultInputType === "image") {
+        data.input_type = "image";
+        const confidence = Number.isFinite(request.ocrConfidence) ? `，OCR 识别置信度约 ${Math.round(request.ocrConfidence)}%` : "";
+        data.warnings = [...(data.warnings || []), `图片在浏览器本地完成文字提取${confidence}；识别结果可能存在误差，请结合原图复核。`];
+      }
       renderSuccess(data);
       setStatus("success");
       setResultTag("检测成功", "success");
@@ -274,7 +352,7 @@
       updateReportButtons();
     } catch (error) {
       if (analysisRun !== state.analysisRun) return;
-      const message = error instanceof TypeError ? "无法连接统一检测服务，请确认后端已启动在 8000 端口。" : error.message || "检测服务暂时不可用，请稍后重试。";
+      const message = error instanceof TypeError ? "无法连接统一检测服务，请检查网络后稍后重试。" : error.message || "检测服务暂时不可用，请稍后重试。";
       elements.failedMessage.textContent = message;
       setStatus("error");
       setResultTag("检测失败", "error");
@@ -401,7 +479,7 @@
   }
 
   function renderSourceReview(data) {
-    const raw = state.mode === "text" ? elements.textContent.value.trim() : state.mode === "html" ? elements.htmlContent.value.trim() : "";
+    const raw = state.mode === "text" ? elements.textContent.value.trim() : state.mode === "html" ? elements.htmlContent.value.trim() : state.mode === "image" ? state.imageOcrText : "";
     if (!raw) {
       elements.sourceReview.hidden = true;
       return;
@@ -539,6 +617,7 @@
 
   function invalidateResult() {
     if (state.status === "analyzing") return;
+    state.lastRequest = null;
     if (state.lastResult || state.status === "success" || state.status === "error") {
       state.lastResult = null;
       setStatus("idle");
@@ -578,6 +657,8 @@
     if (state.imagePreviewUrl) URL.revokeObjectURL(state.imagePreviewUrl);
     state.imagePreviewUrl = null;
     state.imageFile = null;
+    state.imageOcrText = "";
+    state.imageOcrConfidence = null;
     elements.imageFile.value = "";
     elements.imagePreviewRow.hidden = true;
   }
@@ -600,6 +681,8 @@
     if (file.size > 2 * 1024 * 1024) { showFormError("图片超过 2 MB，请压缩后重新选择。"); return; }
     clearFormError();
     state.imageFile = file;
+    state.imageOcrText = "";
+    state.imageOcrConfidence = null;
     if (state.imagePreviewUrl) URL.revokeObjectURL(state.imagePreviewUrl);
     state.imagePreviewUrl = URL.createObjectURL(file);
     elements.imagePreview.src = state.imagePreviewUrl;
@@ -643,15 +726,15 @@
   ["dragenter", "dragover"].forEach((eventName) => elements.imageDropzone.addEventListener(eventName, (event) => { event.preventDefault(); elements.imageDropzone.classList.add("is-dragging"); }));
   ["dragleave", "drop"].forEach((eventName) => elements.imageDropzone.addEventListener(eventName, (event) => { event.preventDefault(); elements.imageDropzone.classList.remove("is-dragging"); }));
   elements.imageDropzone.addEventListener("drop", (event) => selectImage(event.dataTransfer.files[0]));
-  $("#remove-image").addEventListener("click", resetImage);
+  $("#remove-image").addEventListener("click", () => { resetImage(); invalidateResult(); });
   $$(".mode-card, .primary-button, .secondary-button").forEach((button) => button.addEventListener("click", addRipple));
   elements.form.addEventListener("submit", (event) => { event.preventDefault(); if (state.status !== "analyzing") runAnalysis(); });
-  elements.retry.addEventListener("click", () => { if (state.lastRequest) runAnalysis(); else showResultView("empty"); });
+  elements.retry.addEventListener("click", () => { if (state.lastRequest) runAnalysis({ reuseLastRequest: true }); else runAnalysis(); });
   elements.sampleButton.addEventListener("click", fillSample);
   elements.clearInputButton.addEventListener("click", clearAll);
   elements.copyReport.addEventListener("click", copyReport);
   elements.exportReport.addEventListener("click", exportReport);
-  elements.rerun.addEventListener("click", () => { if (state.lastRequest) runAnalysis(); });
+  elements.rerun.addEventListener("click", () => { if (state.lastRequest) runAnalysis({ reuseLastRequest: true }); });
 
   window.addEventListener("scroll", () => { $(".topbar").classList.toggle("is-scrolled", window.scrollY > 8); }, { passive: true });
   setView("text");

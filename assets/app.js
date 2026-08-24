@@ -12,9 +12,6 @@
     analysisRun: 0,
     imageFile: null,
     imagePreviewUrl: null,
-    imageOcrText: "",
-    imageOcrConfidence: null,
-    ocrWorkerPromise: null,
     htmlFile: null,
     loadingTimer: null,
     toastTimer: null,
@@ -243,70 +240,16 @@
       const sourceUrl = elements.htmlSourceUrl.value.trim();
       return { endpoint: "/api/v1/analyze/html", init: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ html: elements.htmlContent.value.trim(), source_url: sourceUrl || null }) } };
     }
-    const ocrResult = await extractImageText(state.imageFile);
+    const imageFile = state.imageFile;
+    const contentType = imageFile.type || (imageFile.name.toLowerCase().endsWith(".webp") ? "image/webp" : imageFile.name.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg");
     return {
-      endpoint: "/api/v1/analyze/text",
+      endpoint: `/api/v1/analyze/file?filename=${encodeURIComponent(imageFile.name)}`,
       init: {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: ocrResult.text, source_type: "other" }),
+        headers: { "Content-Type": contentType },
+        body: imageFile,
       },
-      resultInputType: "image",
-      ocrConfidence: ocrResult.confidence,
     };
-  }
-
-  function updateOcrProgress(message) {
-    stopLoadingCycle();
-    const labels = {
-      "loading tesseract core": "正在加载图片识别引擎",
-      "initializing tesseract": "正在初始化图片识别引擎",
-      "loading language traineddata": "正在加载中英文识别模型",
-      "initializing api": "正在准备文字识别",
-      "recognizing text": "正在提取图片中的文字",
-    };
-    const label = labels[message.status] || "正在处理图片";
-    const progress = Number(message.progress);
-    const percentage = Number.isFinite(progress) && progress > 0 ? `（${Math.round(progress * 100)}%）` : "";
-    elements.loadingMessage.textContent = `${label}${percentage}…`;
-    elements.loadingSteps.forEach((item, index) => item.classList.toggle("is-active", index === 0));
-  }
-
-  async function getOcrWorker() {
-    if (!window.Tesseract?.createWorker) {
-      throw new Error("图片文字识别组件加载失败，请检查网络后刷新页面重试。");
-    }
-    if (!state.ocrWorkerPromise) {
-      state.ocrWorkerPromise = window.Tesseract.createWorker("chi_sim+eng", 1, { logger: updateOcrProgress })
-        .then(async (worker) => {
-          await worker.setParameters({ preserve_interword_spaces: "1" });
-          return worker;
-        })
-        .catch((error) => {
-          state.ocrWorkerPromise = null;
-          throw error;
-        });
-    }
-    return state.ocrWorkerPromise;
-  }
-
-  async function extractImageText(file) {
-    if (state.imageOcrText) {
-      return { text: state.imageOcrText, confidence: state.imageOcrConfidence };
-    }
-    try {
-      const worker = await getOcrWorker();
-      const result = await worker.recognize(file);
-      const text = result.data.text.trim();
-      if (!text) throw new Error("图片中没有识别到可分析的文字，请换用更清晰、文字更完整的截图。");
-      if (text.length > 100000) throw new Error("图片中识别出的文字超过 100,000 个字符，请裁剪图片后重试。");
-      state.imageOcrText = text;
-      state.imageOcrConfidence = Number.isFinite(Number(result.data.confidence)) ? Number(result.data.confidence) : null;
-      return { text: state.imageOcrText, confidence: state.imageOcrConfidence };
-    } catch (error) {
-      if (error instanceof Error && /图片中|组件加载失败/.test(error.message)) throw error;
-      throw new Error("图片文字识别失败，请检查网络，或换用更清晰的 PNG/JPG 截图后重试。");
-    }
   }
 
   async function runAnalysis({ reuseLastRequest = false } = {}) {
@@ -323,7 +266,7 @@
     showResultView("loading");
     if (state.mode === "image") {
       stopLoadingCycle();
-      elements.loadingMessage.textContent = state.imageOcrText ? "正在使用已提取的图片文字…" : "正在准备图片文字识别…";
+      elements.loadingMessage.textContent = "正在上传图片并进行服务器文字识别…";
       elements.loadingSteps.forEach((item, index) => item.classList.toggle("is-active", index === 0));
     } else {
       startLoadingCycle();
@@ -335,16 +278,10 @@
       const request = reuseLastRequest && state.lastRequest ? state.lastRequest : await buildRequest();
       if (analysisRun !== state.analysisRun) return;
       state.lastRequest = request;
-      if (request.resultInputType === "image") startLoadingCycle();
       const response = await fetch(`${API_BASE}${state.lastRequest.endpoint}`, state.lastRequest.init);
       const data = await response.json().catch(() => ({}));
       if (analysisRun !== state.analysisRun) return;
       if (!response.ok) throw new Error(getApiError(data, response.status));
-      if (request.resultInputType === "image") {
-        data.input_type = "image";
-        const confidence = Number.isFinite(request.ocrConfidence) ? `，OCR 识别置信度约 ${Math.round(request.ocrConfidence)}%` : "";
-        data.warnings = [...(data.warnings || []), `图片在浏览器本地完成文字提取${confidence}；识别结果可能存在误差，请结合原图复核。`];
-      }
       renderSuccess(data);
       setStatus("success");
       setResultTag("检测成功", "success");
@@ -479,7 +416,7 @@
   }
 
   function renderSourceReview(data) {
-    const raw = state.mode === "text" ? elements.textContent.value.trim() : state.mode === "html" ? elements.htmlContent.value.trim() : state.mode === "image" ? state.imageOcrText : "";
+    const raw = state.mode === "text" ? elements.textContent.value.trim() : state.mode === "html" ? elements.htmlContent.value.trim() : "";
     if (!raw) {
       elements.sourceReview.hidden = true;
       return;
@@ -657,8 +594,6 @@
     if (state.imagePreviewUrl) URL.revokeObjectURL(state.imagePreviewUrl);
     state.imagePreviewUrl = null;
     state.imageFile = null;
-    state.imageOcrText = "";
-    state.imageOcrConfidence = null;
     elements.imageFile.value = "";
     elements.imagePreviewRow.hidden = true;
   }
@@ -681,8 +616,6 @@
     if (file.size > 2 * 1024 * 1024) { showFormError("图片超过 2 MB，请压缩后重新选择。"); return; }
     clearFormError();
     state.imageFile = file;
-    state.imageOcrText = "";
-    state.imageOcrConfidence = null;
     if (state.imagePreviewUrl) URL.revokeObjectURL(state.imagePreviewUrl);
     state.imagePreviewUrl = URL.createObjectURL(file);
     elements.imagePreview.src = state.imagePreviewUrl;
